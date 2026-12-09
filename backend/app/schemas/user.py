@@ -20,23 +20,23 @@ class UserRegister(BaseModel):
     password: str = Field(min_length=8)
     confirm_password: str = Field(min_length=8)
 
-    @field_validator("email")
+    @field_validator("email", mode="before")
     @classmethod
-    def normalize_email(cls, value: EmailStr) -> str:
+    def normalize_email(cls, value: str) -> str:
         return str(value).strip().lower()
 
-    @field_validator("name")
+    @field_validator("name", mode="before")
     @classmethod
     def normalize_name(cls, value: str) -> str:
-        value = value.strip()
+        value = str(value).strip()
         if len(value) < 2:
             raise ValueError("Name must contain at least 2 characters")
         return value
 
-    @field_validator("username")
+    @field_validator("username", mode="before")
     @classmethod
     def normalize_username(cls, value: str) -> str:
-        return value.strip().lower()
+        return str(value).strip().lower()
 
     @field_validator("password")
     @classmethod
@@ -53,18 +53,18 @@ class OTPVerify(BaseModel):
     email: EmailStr
     otp: str = Field(pattern=r"^\d{6}$")
 
-    @field_validator("email")
+    @field_validator("email", mode="before")
     @classmethod
-    def normalize_email(cls, value: EmailStr) -> str:
+    def normalize_email(cls, value: str) -> str:
         return str(value).strip().lower()
 
 
 class ResendOTPRequest(BaseModel):
     email: EmailStr
 
-    @field_validator("email")
+    @field_validator("email", mode="before")
     @classmethod
-    def normalize_email(cls, value: EmailStr) -> str:
+    def normalize_email(cls, value: str) -> str:
         return str(value).strip().lower()
 
 

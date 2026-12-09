@@ -5,9 +5,12 @@ export const verifyOtp = (data) => api.post("/auth/verify-otp", data);
 export const resendOtp = (data) => api.post("/auth/resend-otp", data);
 export const login = (data) => api.post("/auth/login", data);
 
-// Supplying a token lets login validate the profile before persisting a session.
+// Supply a candidate token to validate the profile before persisting a session.
 export const getMe = (token) =>
-  api.get("/auth/me", token ? { headers: { Authorization: \`Bearer \${token}\` } } : undefined);
+  api.get(
+    "/auth/me",
+    token ? { headers: { Authorization: "Bearer " + token } } : undefined
+  );
 
 export const forgotPassword = (data) => api.post("/auth/forgot-password", data);
 export const verifyResetOtp = (data) => api.post("/auth/verify-reset-otp", data);
