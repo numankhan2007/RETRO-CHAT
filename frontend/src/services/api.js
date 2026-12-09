@@ -10,14 +10,21 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  try {
-    const token = localStorage.getItem("token");
-    if (token) {
-      config.headers = config.headers || {};
-      config.headers.Authorization = "Bearer " + token;
+  // An explicit Authorization header (e.g. the fresh token during login)
+  // must take precedence over a potentially stale token in localStorage.
+  const hasExplicitAuthorization =
+    config.headers?.Authorization || config.headers?.authorization;
+
+  if (!hasExplicitAuthorization) {
+    try {
+      const token = localStorage.getItem("token");
+      if (token) {
+        config.headers = config.headers || {};
+        config.headers.Authorization = "Bearer " + token;
+      }
+    } catch {
+      // Storage can be unavailable in privacy-restricted browser contexts.
     }
-  } catch {
-    // Storage can be unavailable in privacy-restricted browser contexts.
   }
   return config;
 });
