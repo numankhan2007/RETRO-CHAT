@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate, Link, Navigate } from "react-router-dom";
 import { login, getMe } from "../services/authService";
 import { useAuth } from "../context/AuthContext";
@@ -9,24 +9,40 @@ import Alert from "../components/Alert";
 export default function LoginPage() {
   const [form, setForm] = useState({ identifier: "", password: "" });
   const [error, setError] = useState("");
-  const { loginUser } = useAuth();
+  const [submitting, setSubmitting] = useState(false);
+  const { loginUser, user, loading } = useAuth();
   const navigate = useNavigate();
 
-  if (localStorage.getItem("token")) {
-    return <Navigate to="/chats" replace />;
+  if (loading) {
+    return <div className="min-h-[100dvh] flex items-center justify-center text-ink-muted">Checking your session…</div>;
   }
+  if (user) return <Navigate to="/chats" replace />;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setSubmitting(true);
     try {
-      const res = await login(form);
-      localStorage.setItem("token", res.data.access_token);
-      const me = await getMe();
-      loginUser(res.data.access_token, me.data);
-      navigate("/chats");
+      const authResponse = await login({
+        identifier: form.identifier.trim(),
+        password: form.password,
+      });
+      const token = authResponse.data?.access_token;
+      if (!token) throw new Error("The server did not return an access token");
+
+      // Validate the newly issued token and fetch its profile before persisting
+      // either value. A failed /me request cannot leave a half-created session.
+      const profileResponse = await getMe(token);
+      loginUser(token, profileResponse.data);
+      navigate("/chats", { replace: true });
     } catch (err) {
-      setError(err.response?.data?.detail || "Login failed");
+      setError(
+        err.response?.data?.detail ||
+          err.message ||
+          "Login failed. Please check your details and try again."
+      );
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -55,7 +71,9 @@ export default function LoginPage() {
         )}
         <Input label="Email or Username" required value={form.identifier} onChange={(e) => setForm({ ...form, identifier: e.target.value })} />
         <Input label="Password" type="password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-        <Button type="submit">Log In</Button>
+        <Button type="submit" disabled={submitting}>
+          {submitting ? "Signing in…" : "Log In"}
+        </Button>
         <div className="flex flex-col gap-2 mt-2">
           <Link to="/forgot-password" className="text-sm text-center text-ink-muted hover:text-accent-800 hover:underline">Forgot your password?</Link>
           <Link to="/register" className="text-sm text-center text-accent-800 hover:underline">New here? Create an account</Link>
