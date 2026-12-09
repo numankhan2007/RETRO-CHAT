@@ -1,10 +1,17 @@
 from pydantic import BaseModel, EmailStr, Field, field_validator
 import re
 
-def validate_password(v: str) -> str:
-    if not re.match(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$", v):
-        raise ValueError("Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character")
-    return v
+
+def validate_password(value: str) -> str:
+    if not re.match(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$", value):
+        raise ValueError(
+            "Password must contain at least one uppercase letter, one lowercase letter, "
+            "one number, and one special character"
+        )
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("Password must be 72 UTF-8 bytes or fewer")
+    return value
+
 
 class UserRegister(BaseModel):
     email: EmailStr
@@ -13,36 +20,73 @@ class UserRegister(BaseModel):
     password: str = Field(min_length=8)
     confirm_password: str = Field(min_length=8)
 
-    @field_validator('password')
+    @field_validator("email")
     @classmethod
-    def check_password(cls, v: str) -> str:
-        return validate_password(v)
+    def normalize_email(cls, value: EmailStr) -> str:
+        return str(value).strip().lower()
+
+    @field_validator("name")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 2:
+            raise ValueError("Name must contain at least 2 characters")
+        return value
+
+    @field_validator("username")
+    @classmethod
+    def normalize_username(cls, value: str) -> str:
+        return value.strip().lower()
+
+    @field_validator("password")
+    @classmethod
+    def check_password(cls, value: str) -> str:
+        return validate_password(value)
+
 
 class UserLogin(BaseModel):
-    identifier: str
-    password: str
+    identifier: str = Field(min_length=1, max_length=255)
+    password: str = Field(min_length=1)
+
 
 class OTPVerify(BaseModel):
     email: EmailStr
-    otp: str = Field(min_length=6, max_length=6)
+    otp: str = Field(pattern=r"^\d{6}$")
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: EmailStr) -> str:
+        return str(value).strip().lower()
+
+
+class ResendOTPRequest(BaseModel):
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: EmailStr) -> str:
+        return str(value).strip().lower()
+
 
 class ForgotPasswordRequest(BaseModel):
-    identifier: str
+    identifier: str = Field(min_length=1, max_length=255)
+
 
 class VerifyResetOtpRequest(BaseModel):
-    identifier: str
-    otp: str = Field(min_length=6, max_length=6)
+    identifier: str = Field(min_length=1, max_length=255)
+    otp: str = Field(pattern=r"^\d{6}$")
+
 
 class ResetPasswordRequest(BaseModel):
-    identifier: str
-    otp: str = Field(min_length=6, max_length=6)
+    reset_token: str = Field(min_length=20)
     new_password: str = Field(min_length=8)
     confirm_password: str = Field(min_length=8)
 
-    @field_validator('new_password')
+    @field_validator("new_password")
     @classmethod
-    def check_new_password(cls, v: str) -> str:
-        return validate_password(v)
+    def check_new_password(cls, value: str) -> str:
+        return validate_password(value)
+
 
 class UserUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=100)
@@ -50,11 +94,14 @@ class UserUpdate(BaseModel):
     bio: str | None = Field(default=None, max_length=500)
     avatar_url: str | None = Field(default=None, max_length=255)
 
+
 class AvatarUploadRequest(BaseModel):
     content_type: str = Field(default="image/webp")
 
+
 class AvatarCompleteRequest(BaseModel):
     object_key: str
+
 
 class UserOut(BaseModel):
     id: int

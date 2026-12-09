@@ -5,6 +5,8 @@ import Input from "../components/Input";
 import Button from "../components/Button";
 import Alert from "../components/Alert";
 
+const IDENTIFIER_KEY = "retrochat_reset_identifier";
+
 export default function ForgotPasswordPage() {
   const [identifier, setIdentifier] = useState("");
   const [error, setError] = useState("");
@@ -16,8 +18,10 @@ export default function ForgotPasswordPage() {
     setError("");
     setLoading(true);
     try {
-      await forgotPassword({ identifier });
-      navigate("/verify-reset-otp", { state: { identifier } });
+      const normalizedIdentifier = identifier.trim();
+      await forgotPassword({ identifier: normalizedIdentifier });
+      try { sessionStorage.setItem(IDENTIFIER_KEY, normalizedIdentifier); } catch { /* route state remains available */ }
+      navigate("/verify-reset-otp", { state: { identifier: normalizedIdentifier } });
     } catch (err) {
       setError(err.response?.data?.detail || "Failed to send reset code");
     } finally {
@@ -33,20 +37,16 @@ export default function ForgotPasswordPage() {
           <h1 className="font-display font-bold text-2xl text-center">RECOVER ACCOUNT</h1>
         </div>
         <p className="text-sm text-ink-muted text-center">Enter your email or username and we will send you an OTP to reset your password.</p>
-        
         {error && <Alert type="error">{error}</Alert>}
-        
-        <Input 
-          label="Email or Username" 
-          required 
-          value={identifier} 
-          onChange={(e) => setIdentifier(e.target.value)} 
+        <Input
+          label="Email or Username"
+          required
+          value={identifier}
+          onChange={(e) => setIdentifier(e.target.value)}
         />
-        
-        <Button type="submit" disabled={loading}>
+        <Button type="submit" disabled={loading || !identifier.trim()}>
           {loading ? "Sending..." : "Send Reset Code"}
         </Button>
-        
         <Link to="/login" className="text-sm text-center text-accent-800 hover:underline mt-2">
           Remembered your password? Log in
         </Link>
